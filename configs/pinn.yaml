@@ -1,0 +1,35 @@
+# Physics-informed networks (experiments/pinn.py). Neither network uses solver data;
+# the solver is only the reference they are scored against.
+eval_points: 201      # positions r/eta in [-1, 1] at which predictions are compared
+reference_n: 8001     # grid of the reference solve used for scoring
+timing_repeats: 20    # solves timed per case (1001 points)
+
+cases:                # one network per parameter case
+  threads: 4
+  n_col: 256          # Chebyshev-Gauss-Lobatto collocation points
+  adam_iters: 4000
+  lbfgs_iters: 1500
+  reference:          # parameters of the sweeps that differ from the Params defaults
+    U: -0.5
+    Br: 1.5
+    Sc: 1.0
+    Sr: 0.2
+    E1: 0.1
+    E2: 0.07
+    E3: 0.2
+    m: 0.5
+  base_betas: [0.1, 0.7]                        # with the default parameters (U_hs = 0.5, k = 2)
+  beta_sweep: [0.0, 0.05, 0.1, 0.2, 0.4, 0.7]  # at each k below
+  beta_sweep_ks: [2.0, 15.0]
+  uhs_sweep: [0.5, 20.0, 40.0, 60.0]           # at beta = 0.5, k = 2
+
+parametric:           # one network over (r/eta, beta, U_hs) at k = 2
+  threads: 12
+  n_col: 1024         # fresh collocation points per Adam step
+  adam_iters: 8000
+  lbfgs_iters: 800
+  sampling: focus     # "uniform", or "focus" = half the points near beta = 0 plus U_hs continuation
+  beta_focus: 0.5     # share of points drawn near beta = 0 (focus only)
+  U_curriculum: 0.5   # share of the Adam steps over which the U_hs range widens (focus only)
+  grid_betas: 11      # evaluation grid over beta in [0, 1]
+  grid_Us: 8          # and U_hs in [-10, 60]

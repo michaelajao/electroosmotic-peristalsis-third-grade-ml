@@ -1,0 +1,12 @@
+# Sobol global sensitivity analysis (experiments/sensitivity.py).
+# First-order indices with the Saltelli (2010) estimator, total indices with Jansen (1999),
+# percentile bootstrap intervals over the base samples.
+seed: 0
+n_boot: 500
+quantities: [u_max, theta_max, phi_min, flow_rate, Z]
+surrogate:
+  log2_n: 15          # 2^15 base samples on the scalar surrogate (mean of the three seeds)
+  seeds: [0, 1, 2]
+solver:
+  log2_n: 12          # 2^12 base samples directly on the solver, as a check
+  workers: 12

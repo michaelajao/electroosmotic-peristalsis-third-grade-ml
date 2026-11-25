@@ -1,0 +1,31 @@
+# Journal figure style.
+# Set the figure size before drawing so lettering retains its configured size.
+# PDF exports use embedded fonts and 600 DPI raster content.
+figure.figsize: 5.315, 3.5      # 135 mm figure width
+figure.dpi: 150
+savefig.dpi: 600
+savefig.bbox: standard
+savefig.facecolor: white
+savefig.transparent: False
+font.family: sans-serif
+font.sans-serif: Arial, Liberation Sans, DejaVu Sans
+mathtext.fontset: stixsans       # sans-serif mathematics in the size and weight of Arial
+font.size: 8.5
+axes.titlesize: 8.5
+axes.labelsize: 8.5
+xtick.labelsize: 7.5
+ytick.labelsize: 7.5
+legend.fontsize: 7.5
+legend.frameon: False
+figure.titlesize: 9
+axes.linewidth: 0.7
+lines.linewidth: 1.0
+lines.markersize: 4
+xtick.direction: out
+ytick.direction: out
+xtick.top: False
+ytick.right: False
+pdf.fonttype: 42
+ps.fonttype: 42
+svg.fonttype: none
+image.cmap: viridis

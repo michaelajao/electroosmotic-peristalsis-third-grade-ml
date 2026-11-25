@@ -1,0 +1,11 @@
+# Training and test data from the reference solver (experiments/dataset.py).
+# The ten parameters are drawn with a scrambled Sobol sequence over the ranges in
+# peristalsis_ml.data.generate.PARAM_RANGES; the training pool and the test set use
+# different Sobol seeds, so no test case is a training case.
+workers: 8            # solver processes
+train:
+  n: 16384            # pool split later into training and validation cases
+  seed: 0
+test:
+  n: 4096
+  seed: 1

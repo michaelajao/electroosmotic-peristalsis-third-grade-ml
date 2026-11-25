@@ -1,0 +1,27 @@
+# Neural surrogates and classical baselines (experiments/surrogate.py).
+device: auto          # cuda if available, else cpu
+threads: 8            # CPU threads for PyTorch
+val_frac: 0.15        # share of the training pool held out for validation (redrawn per seed)
+holdout_band: 0.9     # extrapolation test: unit-cube values above this are never trained on
+
+field:                # pointwise MLP and DeepONet, (parameters, position) -> (u, theta, phi)
+  epochs: 400
+  batch: 256          # parameter vectors per batch, each with all 64 positions
+  lr: 2.0e-3          # peak of the one-cycle schedule
+  weight_decay: 1.0e-6
+  pct_start: 0.05     # share of the schedule spent warming up
+  eval_every: 10      # epochs between validation checks; the best weights are kept
+
+scalar:               # MLP from the parameters to the seven scalar quantities
+  epochs: 600
+  batch: 256
+  lr: 2.0e-3
+  weight_decay: 1.0e-6
+  pct_start: 0.05
+  eval_every: 20
+
+baselines:            # one model per scalar quantity
+  poly_degree: 3
+  ridge_alphas: [-6, 2, 9]       # numpy.logspace(start, stop, num)
+  gbm_max_iter: 800
+  gbm_learning_rate: 0.05
