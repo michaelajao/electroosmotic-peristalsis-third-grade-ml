@@ -19,6 +19,7 @@ from utils import (
     RESULTS,
     apply_plot_style,
     config_parser,
+    load_config,
     load_dataset,
     rel_l2,
     run_commands,
@@ -32,7 +33,7 @@ FLAB = {"u": r"$u$", "theta": r"$\theta$", "phi": r"$\phi$"}
 PLAB = {"beta": r"$\beta$", "k": r"$k$", "U": r"$U_{hs}$", "m": r"$m$", "E1": r"$E_1$", "E2": r"$E_2$",
         "E3": r"$E_3$", "Br": r"$Br$", "Sc": r"$Sc$", "Sr": r"$Sr$"}
 QLAB = {"u_max": r"$u_{\max}$", "theta_max": r"$\theta_{\max}$", "phi_min": r"$\phi_{\min}$",
-        "flow_rate": r"$Q$", "Z": r"$Z$", "wall_shear_lower": r"$u'(-\eta)$", "wall_shear_upper": r"$u'(\eta)$"}
+        "flow_rate": r"$F$", "Z": r"$Z$", "wall_shear_lower": r"$u'(-\eta)$", "wall_shear_upper": r"$u'(\eta)$"}
 QOIS = ["u_max", "theta_max", "phi_min", "flow_rate", "Z"]
 
 
@@ -67,23 +68,32 @@ def fig_surrogate_errors(plt):
 
 
 def fig_surrogate_profiles(plt):
-    """DeepONet predictions for the median, 95th-percentile and worst test cases."""
+    """DeepONet predictions for the median, 95th-percentile and worst test cases.
+
+    The three cases come from the random test set, so all ten parameters differ between them; their
+    values are printed for the caption.
+    """
     Y, eta = test_profiles()
     P = np.load(RESULTS / "surrogate/deeponet_s0_test_pred.npy")
+    te = load_dataset("test")
     e = np.mean([rel_l2(P[..., c], Y[..., c]) for c in range(3)], 0)
     order = np.argsort(e)
-    picks = [order[len(order) // 2], order[int(0.95 * len(order))], order[-1]]
-    fig, axes = plt.subplots(1, 3, figsize=(W, 2.0), constrained_layout=True)
+    picks = [(order[len(order) // 2], "median error"), (order[int(0.95 * len(order))], "95th percentile"),
+             (order[-1], "largest error")]
+    fig, axes = plt.subplots(1, 3, figsize=(W, 2.1), constrained_layout=True)
     for c, fld in enumerate(FIELDS):
-        for i, idx in enumerate(picks):
-            axes[c].plot(eta, Y[idx, :, c], color=OKABE[i], lw=1.2)
+        for i, (idx, lab) in enumerate(picks):
+            axes[c].plot(eta, Y[idx, :, c], color=OKABE[i], lw=1.2, label=lab)
             axes[c].plot(eta, P[idx, :, c], color=OKABE[i], lw=0, marker="o", ms=1.8, markevery=3)
         axes[c].set_xlabel(r"$r/\eta$")
         axes[c].set_ylabel(FLAB[fld])
-    axes[2].plot([], [], "k-", label="solver")
-    axes[2].plot([], [], "ko", ms=2, label="DeepONet")
-    fig.legend(*axes[2].get_legend_handles_labels(), loc="outside upper center", ncol=2, fontsize=6.5)
+    handles, labels = axes[0].get_legend_handles_labels()
+    handles += [plt.Line2D([], [], color="k", lw=1.2), plt.Line2D([], [], color="k", lw=0, marker="o", ms=2)]
+    labels += ["solver", "DeepONet"]
+    fig.legend(handles, labels, loc="outside upper center", ncol=5, fontsize=6.5)
     save_figure_pdf(fig, "ml_surrogate_profiles")
+    for idx, lab in picks:
+        print(lab, idx, dict(zip(te["names"], np.round(te["X"][idx], 3).tolist())))
 
 
 def fig_scalar_parity(plt):
@@ -120,18 +130,26 @@ def fig_scalar_parity(plt):
 
 
 def fig_pinn(plt):
-    """Single-case PINNs against the solver for four values of beta at k = 2."""
+    """Single-case PINNs against the solver for four values of beta at k = 2 (top row) and the absolute
+    difference |PINN - solver| on a log scale (bottom row). The bottom row leaves out the two walls, where
+    the wall conditions hold exactly."""
     need("pinn/cases.json")
-    fig, axes = plt.subplots(1, 3, figsize=(W, 2.0), constrained_layout=True)
+    U = load_config("pinn")["cases"]["reference"]["U"]
+    fig, axes = plt.subplots(2, 3, figsize=(W, 3.9), sharex=True, constrained_layout=True)
+    inner = slice(1, -1)
     for i, b in enumerate([0.0, 0.1, 0.4, 0.7]):
-        d = np.load(RESULTS / f"pinn/beta_k2_b{b:g}_U-0.5.npz")
+        d = np.load(RESULTS / f"pinn/beta_k2_b{b:g}_U{U:g}.npz")
         for c in range(3):
-            axes[c].plot(d["eta"], d["solver"][:, c], color=OKABE[i], lw=1.2, label=rf"$\beta={b:g}$")
-            axes[c].plot(d["eta"][::8], d["pinn"][::8, c], "o", color=OKABE[i], ms=2.2, mfc="none")
+            axes[0, c].plot(d["eta"], d["solver"][:, c], color=OKABE[i], lw=1.2, label=rf"$\beta={b:g}$")
+            axes[0, c].plot(d["eta"][::8], d["pinn"][::8, c], "o", color=OKABE[i], ms=2.2, mfc="none")
+            err = np.abs(d["pinn"][inner, c] - d["solver"][inner, c])
+            axes[1, c].semilogy(d["eta"][inner], np.maximum(err, 1e-12), color=OKABE[i], lw=0.9,
+                                label=rf"$\beta={b:g}$")
     for c, fld in enumerate(FIELDS):
-        axes[c].set_xlabel(r"$r/\eta$")
-        axes[c].set_ylabel(FLAB[fld])
-    axes[0].legend(loc="lower center", fontsize=6)
+        axes[0, c].set_ylabel(FLAB[fld])
+        axes[1, c].set_ylabel("absolute error of " + FLAB[fld])
+        axes[1, c].set_xlabel(r"$r/\eta$")
+        axes[0, c].legend(loc="upper right" if fld == "phi" else "lower center", fontsize=5.5, handlelength=1.2)
     save_figure_pdf(fig, "ml_pinn_profiles")
 
 
@@ -180,8 +198,6 @@ def fig_uhs_profiles(plt):
     One file per panel (a)-(f), drawn directly with the reference solver at beta = 0.5 and the other
     parameters of configs/pinn.yaml (cases.reference).
     """
-    from utils import load_config
-
     from peristalsis_ml.physics.solver import Params, solve
 
     base = load_config("pinn")["cases"]["reference"] | {"beta": 0.5}

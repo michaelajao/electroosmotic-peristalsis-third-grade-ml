@@ -10,7 +10,7 @@ cases:                # one network per parameter case
   adam_iters: 4000
   lbfgs_iters: 1500
   reference:          # parameters of the sweeps that differ from the Params defaults
-    U: -0.5
+    U: 0.5            # as in the beta figure; the U_hs sweep overrides it
     Br: 1.5
     Sc: 1.0
     Sr: 0.2
