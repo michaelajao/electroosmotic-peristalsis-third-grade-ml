@@ -4,8 +4,9 @@ The boundary-value problem integrates exactly to nested quadratures plus one
 scalar root-find, so no shooting is needed:
 
 * momentum: with q = (r+k)^2 S_rx and p = q'/(r+k), the momentum equation
-  reads p' = -U F(r). The compliant-wall condition fixes p(-h), so p and q
-  are known up to one constant q0.
+  reads p' = -U F(r). With the compliant-wall condition at r = -h this
+  integrates exactly to p(r) = sigma k L - U m^2 (r+k) Psi(r), so q is known
+  up to one constant q0.
 * S = psi'' - psi'/(r+k) solves the cubic S + 2 beta S^3 = q/(r+k)^2.
   Since (psi'/(r+k))' = S/(r+k), the no-slip conditions psi'(+-h) = 0 reduce
   to  int_{-h}^{h} S/(r+k) dr = 0,  a monotone equation for q0.
@@ -22,7 +23,7 @@ import numpy as np
 from scipy.integrate import cumulative_simpson, simpson
 from scipy.optimize import brentq
 
-from .edl import momentum_forcing_F, psi_edl, wall_forcing_G
+from .edl import eo_pressure, psi_edl
 
 PI = np.pi
 
@@ -35,7 +36,7 @@ class Params:
     k: float = 2.0  # curvature parameter
     U: float = 0.5  # Helmholtz-Smoluchowski velocity U_hs
     m: float = 0.5  # electro-osmotic parameter
-    E1: float = 0.1  # wall elasticity
+    E1: float = 0.1  # wall tension parameter (E1 and E2 enter only as E1 + E2)
     E2: float = 0.07  # wall mass (inertia)
     E3: float = 0.2  # wall damping
     Br: float = 1.5  # Brinkman number
@@ -120,9 +121,10 @@ def solve(p: Params, n: int = 2001) -> Solution:
     rk = r + p.k
     args = (h, p.k, p.m, p.xi1, p.xi2)
 
-    # Compliant-wall condition at r = -h:  q'/(r+k)^2 = sigma k L/(r+k) - U m^2 Psi
-    p_wall = p.sigma * p.k * L - p.U * (p.k - h) * float(wall_forcing_G(-h, *args))
-    p_r = p_wall - p.U * _cum(momentum_forcing_F(r, *args), r)
+    # First integral of the momentum equation with the compliant-wall condition at r = -h. The
+    # electro-osmotic term integrates exactly, int_{-h}^r F = m^2[(r+k) Psi(r) - (k-h) Psi(-h)], and
+    # its lower limit cancels the wall value, so p(r) = sigma k L - U m^2 (r+k) Psi(r).
+    p_r = p.sigma * p.k * L - p.U * eo_pressure(r, *args)
     Q = _cum(rk * p_r, r)
 
     def S_of(q0):

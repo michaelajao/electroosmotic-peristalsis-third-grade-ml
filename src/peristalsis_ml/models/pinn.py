@@ -9,9 +9,9 @@ only the equation residuals:
     R3 = phi'' + phi'/(r+k) + Sc Sr (theta'' + theta'/(r+k))           (concentration)
 
 with S = u' - u/(r+k) and S_rx = S + 2 beta S^3. Integrating the momentum equation once and using the
-compliant-wall condition (37) at r = -h gives
-p(r) = sigma k L - U_hs [(k - h) G(-h) + int_{-h}^r F ds], with G = m^2 Psi, a known function because
-the EDL potential has the closed form (42). p is affine in U_hs, p = a + U_hs b(r), which makes a
+compliant-wall condition at r = -h gives
+p(r) = sigma k L - U_hs m^2 (r+k) Psi(r), a known function because the EDL potential has a closed form
+and the electro-osmotic term integrates exactly. p is affine in U_hs, p = a + U_hs b(r), which makes a
 parametric PINN over U_hs straightforward. The factor 1/k in R1 keeps the momentum residual on the
 scale of the other two.
 """
@@ -22,10 +22,9 @@ from dataclasses import dataclass
 
 import numpy as np
 import torch
-from scipy.integrate import cumulative_simpson
 from torch import nn
 
-from ..physics.edl import momentum_forcing_F, wall_forcing_G
+from ..physics.edl import eo_pressure
 from ..physics.solver import Params, wall
 from .surrogate import hard_bc
 
@@ -35,9 +34,7 @@ def forcing_profile(p: Params, n: int = 4001):
     h, _, L = wall(p)
     r = np.linspace(-h, h, n)
     args = (h, p.k, p.m, p.xi1, p.xi2)
-    G0 = float(wall_forcing_G(-h, *args))
-    intF = cumulative_simpson(momentum_forcing_F(r, *args), x=r, initial=0.0)
-    return r, p.sigma * p.k * L, -((p.k - h) * G0 + intF)
+    return r, p.sigma * p.k * L, -eo_pressure(r, *args)
 
 
 def interp1(x: torch.Tensor, xp: torch.Tensor, fp: torch.Tensor) -> torch.Tensor:

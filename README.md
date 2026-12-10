@@ -6,45 +6,44 @@ long-wavelength and low-Reynolds-number approximations, the model reduces to a b
 across the channel that depends on ten physical parameters. This repository contains three parts.
 
 - **A reference solver.** The reduced problem integrates to nested quadratures and a single scalar root,
-  so it is solved without shooting, in about 10 ms per parameter set. The test suite compares it with
-  an independent collocation solution and checks its boundary conditions, its grid convergence and the
-  electric double layer potential.
+  so it is solved without shooting, in about 10 ms per parameter set. It supplies the training and test
+  data of the networks and the reference they are scored against.
 - **Neural surrogates and physics-informed networks.** A pointwise multilayer perceptron and a deep
   operator network (DeepONet) map the ten parameters and the position across the channel to the
   velocity, temperature and concentration profiles, with every wall condition built into the output.
   They are trained on solver data and tested on unseen parameter combinations and outside the training
   range. A physics-informed neural network with the same exact wall conditions solves the problem
   without data, for single cases and over (beta, U_hs) at once.
-- **Global sensitivity analysis.** Sobol first-order and total indices of the main transport quantities
-  are computed with the surrogate and checked directly with the solver.
+- **Global sensitivity analysis.** Sobol first-order and total indices of the main transport quantities,
+  and second-order indices of the electro-osmotic parameter m with each of the others, are computed with
+  the surrogate and checked directly with the solver.
 
 ## Installation
 
 Python 3.11 or later is required. From the repository root:
 
 ```bash
-python -m pip install -e ".[dev]"
+python -m pip install -e .
 ```
 
 The editable install makes the package under `src/` importable. A CUDA GPU speeds up the surrogate
 training (install the CUDA build of PyTorch first, for example
 `pip install torch --index-url https://download.pytorch.org/whl/cu128`); everything else runs on a CPU.
-
-## Layout
-
-```text
-src/peristalsis_ml/
-  physics/        edl.py (electric double layer potential), solver.py (reference solver)
-  data/           generate.py (Sobol sampling of the parameters, parallel solves)
-  models/         layers.py, surrogate.py (MLP, DeepONet, scalar MLP), pinn.py
-  results.py      one JSON file of metrics per experiment under results/
-experiments/      one script per experiment, each run with a command (see below)
-  utils.py        shared paths, configuration loading, metrics and figure helpers
-configs/          data.yaml, surrogate.yaml, pinn.yaml, sensitivity.yaml, plots.mplstyle
-tests/            solver, electric double layer and model checks (pytest)
-```
-
 Generated data go to `data/processed/` and every output to `results/`; neither is tracked.
+
+## Solving one parameter set
+
+`Params` holds the ten physical parameters together with the wave amplitude, the zeta potentials and the
+axial position and time; its defaults are the base case of the study. `solve` returns the profiles across
+the channel.
+
+```python
+from peristalsis_ml.physics.solver import Params, solve
+
+s = solve(Params(beta=0.5, U=15.0))
+s.r, s.u, s.theta, s.phi          # position, velocity, temperature, concentration
+s.flow_rate, s.heat_transfer_Z()  # flux F and heat-transfer coefficient Z at the wall
+```
 
 ## Running
 
@@ -52,8 +51,6 @@ Every experiment script takes a command, reads its settings from the matching YA
 and accepts dotted `--set key=value` overrides of any setting.
 
 ```bash
-pytest
-
 python experiments/dataset.py generate --split train      # 16 384 solves (Sobol seed 0)
 python experiments/dataset.py generate --split test       # 4 096 solves (Sobol seed 1)
 
@@ -65,6 +62,7 @@ for s in 0 1 2; do
 done
 python experiments/surrogate.py train --model deeponet --seed 0 --holdout beta   # extrapolation
 python experiments/surrogate.py train --model deeponet --seed 0 --holdout U
+python experiments/surrogate.py train --model deeponet --seed 0 --holdout beta-low
 
 python experiments/pinn.py cases
 python experiments/pinn.py parametric --set parametric.sampling=uniform
@@ -79,7 +77,7 @@ python experiments/figures.py all               # results/figures/*.pdf
 | `configs/data.yaml` | number of samples and Sobol seed of each split, worker processes |
 | `configs/surrogate.yaml` | epochs, batch size, learning rate and schedule of the field and scalar models, validation share, extrapolation band, baseline settings |
 | `configs/pinn.yaml` | collocation points and iterations of the single-case and parametric networks, the cases to run, the sampling strategy and evaluation grid |
-| `configs/sensitivity.yaml` | base samples on the surrogate and on the solver, bootstrap resamples, quantities |
+| `configs/sensitivity.yaml` | base samples on the surrogate and on the solver, bootstrap resamples, quantities, parameters whose second-order indices are estimated |
 
 ## Licence
 

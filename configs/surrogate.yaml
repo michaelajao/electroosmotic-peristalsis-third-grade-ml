@@ -2,7 +2,7 @@
 device: auto          # cuda if available, else cpu
 threads: 8            # CPU threads for PyTorch
 val_frac: 0.15        # share of the training pool held out for validation (redrawn per seed)
-holdout_band: 0.9     # extrapolation test: unit-cube values above this are never trained on
+holdout_band: 0.9     # extrapolation test: unit-cube values above this (below 1 - this for beta-low) are never trained on
 
 field:                # pointwise MLP and DeepONet, (parameters, position) -> (u, theta, phi)
   epochs: 400

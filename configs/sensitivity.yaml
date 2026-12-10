@@ -1,9 +1,11 @@
 # Sobol global sensitivity analysis (experiments/sensitivity.py).
-# First-order indices with the Saltelli (2010) estimator, total indices with Jansen (1999),
-# percentile bootstrap intervals over the base samples.
+# First-order indices with the Saltelli (2010) estimator, total indices with Jansen (1999), closed
+# second-order indices of the parameters in second_order with every other parameter (one extra
+# sample matrix per pair), percentile bootstrap intervals over the base samples.
 seed: 0
 n_boot: 500
-quantities: [u_max, theta_max, phi_min, flow_rate, Z]
+quantities: [u_max, theta_max, phi_min, flow_rate, Z, wall_shear_lower, wall_shear_upper]
+second_order: [m]     # S_ij of these parameters with each of the others
 surrogate:
   log2_n: 15          # 2^15 base samples on the scalar surrogate (mean of the three seeds)
   seeds: [0, 1, 2]

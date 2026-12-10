@@ -7,7 +7,7 @@ baselines: Fit a cubic ridge polynomial and gradient-boosted trees to the scalar
     python experiments/surrogate.py train --model deeponet --seed 0
     python experiments/surrogate.py train --model mlp --seed 1
     python experiments/surrogate.py train --model scalar --seed 2
-    python experiments/surrogate.py train --model deeponet --seed 0 --holdout beta   # extrapolation
+    python experiments/surrogate.py train --model deeponet --seed 0 --holdout beta   # extrapolation (also U, beta-low)
     python experiments/surrogate.py baselines
 
 Settings are in configs/surrogate.yaml. Metrics go to results/surrogate/metrics.json under the run
@@ -58,7 +58,10 @@ def split(n: int, seed: int, val_frac: float):
 
 
 def holdout_mask(Z: np.ndarray, names, which: str, band: float) -> np.ndarray:
-    """Samples in the top of the range of one parameter, which an extrapolation run never sees."""
+    """Samples in the top (or, for "<name>-low", the bottom) of the range of one parameter, which an
+    extrapolation run never sees."""
+    if which.endswith("-low"):
+        return Z[:, list(names).index(which[:-4])] < 1 - band
     return Z[:, list(names).index(which)] > band
 
 
@@ -213,7 +216,8 @@ def cmd_train(argv):
     ap = config_parser("Train a surrogate and score it on the test set.")
     ap.add_argument("--model", required=True, choices=["mlp", "deeponet", "scalar"])
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--holdout", choices=["beta", "U"], help="leave the top of this parameter's range out")
+    ap.add_argument("--holdout", choices=["beta", "U", "beta-low"],
+                    help="leave the top of this parameter's range out (beta-low: the bottom of beta's range)")
     args = ap.parse_args(argv)
     cfg = load_config("surrogate", args.set)
     torch.set_num_threads(cfg["threads"])

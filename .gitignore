@@ -10,7 +10,6 @@ __pycache__/
 build/
 dist/
 .venv/
-.pytest_cache/
 .ruff_cache/
 .ipynb_checkpoints/
 
